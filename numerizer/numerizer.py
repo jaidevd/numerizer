@@ -232,7 +232,8 @@ def postprocess(s, ignore=None):
 
 
 def andition(s):
-    pat = re.compile(r'<num>(\d+)( | and )<num>(\d+)(?=[^\w]|$)', flags=re.IGNORECASE)
+    pat = re.compile(r'<num>(\d+)( | and )<num>(\d+)(/[1-9]\d*)?(?=[^\w]|$)',
+                     flags=re.IGNORECASE)
     while True:
         matches = list(re.finditer(pat, s))
 
@@ -243,13 +244,15 @@ def andition(s):
         substitutions = 0
         # Iterate through matches in reverse order
         for match in reversed(matches):
-            # Check if the numbers should be unified
-            if (match.group(2) == 'and') or (len(match.group(1)) > len(match.group(3))):
-                # Replace the matched part with the unified number
-                s = s[:match.start()] + '<num>'\
-                    + str(int(match.group(1)) +
-                          int(match.group(3))) + s[match.end():]
-                substitutions += 1
+            # A big prefix can expose a mixed number after the fraction pass.
+            if match.group(4):
+                replacement = cleanup_fractions(match.group())
+            elif (match.group(2) == 'and') or (len(match.group(1)) > len(match.group(3))):
+                replacement = '<num>' + str(int(match.group(1)) + int(match.group(3)))
+            else:
+                continue
+            s = s[:match.start()] + replacement + s[match.end():]
+            substitutions += 1
 
         # If there were no substitutions, break out of the loop
         if not substitutions:
